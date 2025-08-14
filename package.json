@@ -1,0 +1,29 @@
+{
+  "name": "baseaball-world",
+  "version": "1.0.0",
+  "description": "Interactive MLB team and player relationship explorer",
+  "main": "server/index.js",
+  "scripts": {
+    "dev": "concurrently \"npm run server\" \"npm run client\"",
+    "server": "cd server && npm run dev",
+    "client": "cd client && npm start",
+    "build": "cd client && npm run build",
+    "install-all": "npm install && cd server && npm install && cd ../client && npm install"
+  },
+  "keywords": [
+    "mlb",
+    "baseball",
+    "visualization",
+    "d3",
+    "react"
+  ],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  },
+  "dependencies": {
+    "axios": "^1.11.0",
+    "d3": "^7.9.0"
+  }
+}
