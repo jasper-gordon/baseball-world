@@ -3,6 +3,7 @@ import * as d3 from 'd3';
 
 const TeamGalaxy = ({ teams, onTeamClick, selectedTeam, roster }) => {
   const svgRef = useRef();
+  const previousSelectedTeam = useRef(null);
 
   useEffect(() => {
     if (!teams.length) return;
@@ -73,20 +74,30 @@ const TeamGalaxy = ({ teams, onTeamClick, selectedTeam, roster }) => {
     // Position nodes initially
     nodes.attr('transform', d => `translate(${d.x},${d.y})`);
 
-    // Handle different states
+    // Stop simulation when team is selected
     if (selectedTeam) {
-      // Team is selected - show selection layout
+      simulation.stop();
+    }
+
+    // Set up click handlers and initial state
+    if (selectedTeam) {
+      // Position teams in selection layout
       nodes.each(function(d) {
         const node = d3.select(this);
         if (d.id === selectedTeam.id) {
-          // Selected team - move to top center with glow
+          // Clear all glows first, then apply to selected
+          nodes.selectAll('circle')
+            .attr('stroke', '#fff')
+            .attr('stroke-width', 2)
+            .style('filter', null);
+          
           node.select('circle')
             .attr('stroke', '#ffff00')
             .attr('stroke-width', 4)
             .style('filter', 'drop-shadow(0 0 10px #ffff00)');
-          node.attr('transform', `translate(${width / 2}, 80)`);
+          node.style('opacity', 1)
+            .attr('transform', `translate(${width / 2}, 80)`);
         } else {
-          // Other teams - move to sidebar
           const otherTeams = teams.filter(t => t.id !== selectedTeam.id);
           const index = otherTeams.findIndex(t => t.id === d.id);
           const row = Math.floor(index / 2);
@@ -103,21 +114,35 @@ const TeamGalaxy = ({ teams, onTeamClick, selectedTeam, roster }) => {
         }
       });
       
+      // Always draw tree when team is selected and roster exists
       if (roster) {
+        // Remove any existing tree first
+        container.selectAll('g').filter(function() {
+          return d3.select(this).selectAll('.link').size() > 0;
+        }).remove();
+        
         drawRosterTree(container, selectedTeam, roster, width, height);
       }
     } else {
       // No team selected - normal galaxy view
+      // Clear all glows
+      nodes.selectAll('circle')
+        .attr('stroke', '#fff')
+        .attr('stroke-width', 2)
+        .style('filter', null);
+      
       nodes.style('opacity', 1)
         .on('click', (event, d) => {
           onTeamClick(d);
         });
       
-      // Reset zoom to show all teams nicely
       svg.transition()
         .duration(1000)
         .call(zoom.transform, d3.zoomIdentity.scale(0.8));
     }
+    
+    // Update previous selection reference
+    previousSelectedTeam.current = selectedTeam?.id || null;
 
     simulation.on('tick', () => {
       if (!selectedTeam) {
@@ -143,6 +168,38 @@ const TeamGalaxy = ({ teams, onTeamClick, selectedTeam, roster }) => {
     }
 
   }, [teams, onTeamClick, selectedTeam, roster]);
+
+  // Function to retract roster tree with reverse animation
+  const retractRosterTree = (container) => {
+    const treeGroup = container.select('g').selectAll('g').filter(function() {
+      return d3.select(this).selectAll('.link').size() > 0 || d3.select(this).selectAll('.node').size() > 0;
+    });
+    
+    // Fade out text first
+    treeGroup.selectAll('.node text')
+      .transition()
+      .duration(300)
+      .style('opacity', 0);
+    
+    // Shrink circles
+    treeGroup.selectAll('.node circle')
+      .transition()
+      .duration(400)
+      .delay(200)
+      .attr('r', 0);
+    
+    // Retract branches
+    treeGroup.selectAll('.link')
+      .transition()
+      .duration(600)
+      .delay(400)
+      .attr('stroke-dashoffset', function() { return this.getTotalLength(); });
+    
+    // Remove tree group after animation
+    setTimeout(() => {
+      treeGroup.remove();
+    }, 1000);
+  };
 
   // Function to draw animated roster tree
   const drawRosterTree = (container, team, roster, width, height) => {
